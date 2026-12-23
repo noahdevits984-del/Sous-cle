@@ -103,7 +103,7 @@ footer{background:var(--deep);padding:22px 0;font-size:15px;color:var(--soft)}
 .pl span.off{opacity:.4}
 
 /* manette */
-.pad{--bg:#1b1114;--up:#33242a;--deep:#120a0d;background:var(--bg);display:flex;flex-direction:column;height:100dvh;width:100%;max-width:620px;margin:auto}
+.pad{--g:var(--c);--bg:#1b1114;--up:#33242a;--deep:#120a0d;background:var(--bg);display:flex;flex-direction:column;height:100dvh;width:100%;max-width:620px;margin:auto}
 .pad.join{justify-content:center;padding:24px;gap:16px}
 .pad header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:var(--deep)}
 .pad header .t{font:400 25px "Dela Gothic One",Outfit,sans-serif;font-variant-numeric:tabular-nums}
