@@ -32,25 +32,31 @@
   // ---------- scène (décor + obscurité + lampes) ----------
   class Stage {
     constructor(el) {
-      this.el = el; this.l = {}; el.classList.add('stage');
+      this.el = el; this.l = {}; this.m = []; el.classList.add('stage');
       el.innerHTML = '<div class="zoom"><span></span><canvas width="480" height="270"></canvas></div><div class="ui"></div>';
       this.z = $('.zoom', el); this.cv = $('canvas', el); this.x = this.cv.getContext('2d'); this.ui = $('.ui', el);
       const loop = () => { if (!el.isConnected && this.seen) return; this.seen = this.seen || el.isConnected; this.draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     }
-    room(r) { if (this.r === r) return; this.r = r; const s = $('.zoom>svg', this.el) || $('.zoom>span', this.el); s.outerHTML = SCENES.svg(r); }
+    room(r) { if (this.r === r) return; this.r = r; const s = $('.zoom>svg', this.el) || $('.zoom>span', this.el); s.outerHTML = SCENES.svg(r);
+      this.m.forEach(m => m.e.remove()); this.sig = 0;
+      this.m = (r.uv || []).map(([t, x, y, s]) => { const e = document.createElement('div'); e.className = 'enc'; e.textContent = t; e.style.cssText = `left:${x / 16}%;top:${y / 9}%;font-size:${s / 16}cqw`; this.z.append(e); return { e, x, y, w: t.length * s * .26 }; });
+    }
     light(id, x, y, o = {}) {
       let l = this.l[id];
       if (!l) { l = this.l[id] = { x, y }; if (!o.nu) { l.e = document.createElement('div'); l.e.className = 'lum'; l.e.innerHTML = '<b></b>'; this.z.append(l.e); } }
-      l.tx = x; l.ty = y; if (l.e) { l.e.style.setProperty('--p', o.col); $('b', l.e).textContent = o.nom || ''; l.e.classList.toggle('near', !!o.near); }
+      l.tx = x; l.ty = y; if (l.uv !== !!o.uv) { l.uv = !!o.uv; this.sig = 0; } if (l.e) { l.e.style.setProperty('--p', o.col); $('b', l.e).textContent = o.nom || ''; l.e.classList.toggle('near', !!o.near); }
     }
     keep(ids) { for (const k in this.l) if (!ids.includes(k)) { this.l[k].e && this.l[k].e.remove(); delete this.l[k]; this.sig = 0; } }
     draw() {
       let sig = ''; for (const k in this.l) { const l = this.l[k]; l.x += (l.tx - l.x) * .35; l.y += (l.ty - l.y) * .35; sig += (l.x | 0) + ',' + (l.y | 0) + ';'; }
       if (sig === this.sig) return; this.sig = sig;
+      const uv = Object.values(this.l).filter(l => l.uv);
+      for (const m of this.m) { let o = 0; for (const l of uv) { const d = Math.hypot(Math.max(0, Math.abs(l.x - m.x) - m.w), l.y - m.y); o = Math.max(o, Math.min(1, (250 - d) / 80)); } m.e.style.opacity = o; }
       const c = this.x; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 480, 270); c.fillStyle = 'rgba(8,3,10,.9)'; c.fillRect(0, 0, 480, 270); c.globalCompositeOperation = 'destination-out';
       const W = this.el.clientWidth;
       for (const k in this.l) {
         const l = this.l[k], x = l.x * .3, y = l.y * .3, g = c.createRadialGradient(x, y, 14, x, y, 74); g.addColorStop(0, '#000'); g.addColorStop(.6, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 76, y - 76, 152, 152);
+        if (l.uv) { c.globalCompositeOperation = 'source-over'; const v = c.createRadialGradient(x, y, 10, x, y, 74); v.addColorStop(0, 'rgba(66,14,150,.62)'); v.addColorStop(.75, 'rgba(50,8,120,.55)'); v.addColorStop(1, 'rgba(50,8,120,0)'); c.fillStyle = v; c.fillRect(x - 76, y - 76, 152, 152); c.globalCompositeOperation = 'destination-out'; }
         if (l.e) l.e.style.transform = `translate(${l.x / 1600 * W}px,${l.y / 900 * this.el.clientHeight}px)`;
         if (this.zoomed) this.z.style.transformOrigin = `${l.x / 16}% ${l.y / 9}%`;
       }
@@ -61,7 +67,7 @@
   class Engine {
     constructor(code, out) {
       this.out = out; this.cur = {}; this.last = Date.now();
-      this.S = { v: 1, code, phase: 'lobby', game: GAMES[0].id, pace: 'normal', room: 0, left: 0, total: 0, paused: false, found: [], own: {}, hints: 0, ht: 0, err: 0, players: [], msg: { n: 0, t: '', k: '' } };
+      this.S = { v: 1, code, phase: 'lobby', game: GAMES[0].id, pace: 'normal', room: 0, left: 0, total: 0, paused: false, found: [], own: {}, hints: 0, vus: [], roles: {}, rot: 0, uv: false, rt: 0, rad: 0, test: '', gel: 0, gu: false, ht: 0, err: 0, players: [], msg: { n: 0, t: '', k: '' } };
       this.iv = setInterval(() => this.tick(), 250);
     }
     stop() { clearInterval(this.iv); }
@@ -73,12 +79,13 @@
       const n = Date.now(), dt = Math.min(2, (n - this.last) / 1000), S = this.S; this.last = n; let ch = false;
       for (const p of S.players) { const on = !!p.local || n - (p.t || 0) < 14000; if (on !== p.on) { p.on = on; ch = true; } }
       if (S.phase === 'play' && !S.paused) {
-        const a = Math.ceil(S.left); S.left -= dt; if (S.left < 60 && Math.ceil(S.left) !== a && S.left > 0) Son.fx('tick');
+        S.rt += dt; if (!S.rad && S.rt > 150) { S.rad = Math.min(S.hints, 1) + 1; ch = true; }
+        const av = Math.ceil(S.left); if (S.gel > 0) { S.gel -= dt; if (S.gel <= 0) { S.gel = 0; ch = true; } } else S.left -= dt; if (S.left < 60 && Math.ceil(S.left) !== av && S.left > 0) Son.fx('tick');
         if (S.left <= 0) { S.left = 0; S.phase = 'lose'; Son.fx('end'); ch = true; }
       }
       if (ch) this.push(); else if (n - (this.hb || 0) > 2500) { this.hb = n; this.save(); this.out(S); }
     }
-    enter() { const S = this.S; S.phase = 'intro'; S.found = []; S.hints = 0; const n = Math.max(1, S.players.length); this.R.start.forEach((_, i) => { S.own[`${S.room}s${i}`] = S.players[(i + S.room) % n].id; }); S.players.forEach((p, i) => { this.cur[p.id] = { x: 500 + i * 160, y: 480 }; }); }
+    enter() { const S = this.S; S.phase = 'intro'; S.found = []; S.vus = []; S.hints = 0; S.uv = false; S.rt = 0; S.rad = 0; S.test = ''; S.gel = 0; S.gu = false; const n = Math.max(1, S.players.length); S.roles = deal(S); this.R.start.forEach((_, i) => { S.own[`${S.room}s${i}`] = S.players[(i + S.room) % n].id; }); S.players.forEach((p, i) => { this.cur[p.id] = { x: 500 + i * 160, y: 480 }; }); }
     near(id) { const c = this.cur[id]; if (!c || this.S.phase !== 'play') return null; let b = null, bd = 135; for (const h of SCENES.hots(this.R)) { const d = Math.hypot(h.x - c.x, h.y - c.y); if (d < bd) { bd = d; b = h; } } return b; }
     act(m) {
       const S = this.S, p = S.players.find(p => p.id === m.by), g = game(S.game); if (p) p.t = Date.now();
@@ -91,13 +98,18 @@
       if (m.t === 'ping') return;
       if (m.t === 'm') { this.cur[p.id] = { x: Math.min(1600, Math.max(0, +m.x || 0)), y: Math.min(900, Math.max(0, +m.y || 0)) }; return; }
       if (m.t === 'pick' && S.phase === 'lobby') { if (game(m.game)) S.game = m.game; if (PACE[m.pace]) S.pace = m.pace; }
+      else if (m.t === 'rot' && S.phase === 'lobby') S.rot++;
+      else if (m.t === 'uv' && S.phase === 'play' && a(S, 'uv', p.id)) S.uv = !S.uv;
+      else if (m.t === 'gel' && S.phase === 'play' && !S.gu && a(S, 'montre', p.id)) { S.gu = true; S.gel = 60; this.say(p.local ? 'Le chrono est gelé pour une minute.' : `${p.nom} gèle le chrono pour une minute.`, 'doc'); Son.fx('doc'); }
+      else if (m.t === 'test' && S.phase === 'play' && !S.test && a(S, 'crochet', p.id)) { S.test = LOCKS.test(this.R.lock, String(m.v).slice(0, 40)); this.say(S.test, 'look', p.id); Son.fx('look'); }
       else if (m.t === 'start' && S.phase === 'lobby') { S.room = 0; S.own = {}; S.ht = S.err = 0; S.total = S.left = dur(g, S.pace) * 60; S.paused = false; this.enter(); Son.fond(true); Son.dit(this.R.intro); }
       else if (m.t === 'go' && S.phase === 'intro') { S.phase = 'play'; this.last = Date.now(); this.say(this.R.intro.split(/(?<=[.!?…]) /).pop(), 'guide'); }
       else if (m.t === 'insp' && S.phase === 'play' && !S.paused) {
         const h = this.near(p.id); if (!h) { return; }
-        const k = `${S.room}h${h.i}`; let t = h.t, kind = 'look';
+        const k = `${S.room}h${h.i}`, kl = `${S.room}l${h.i}`; let t = h.t, kind = 'look'; if (!S.vus.includes(h.i)) S.vus.push(h.i);
         if (h.d && !S.own[k]) { S.own[k] = p.id; S.found.push(h.i); kind = 'doc'; t += p.local ? ' Document ajouté au carnet.' : ` ${p.nom} garde le document.`; }
         else if (h.d) t = `${h.n} : déjà fouillé.`;
+        if (h.lo && !S.own[kl]) { if (a(S, 'loupe', p.id)) { S.own[kl] = p.id; kind = 'doc'; t += p.local ? ' La loupe révèle un détail, noté au carnet.' : ` La loupe de ${p.nom} révèle un détail.`; } else t += ' Un détail est trop petit : il faut la loupe.'; }
         this.say(t, kind, p.id); Son.fx(kind);
       }
       else if (m.t === 'try' && S.phase === 'play' && !S.paused) {
@@ -114,8 +126,13 @@
       this.push();
     }
   }
-  const owner = (S, k) => { const id = S.own[k], i = S.players.findIndex(p => p.id === id); if (i < 0) return S.players[0] && S.players[0].id; if (S.players[i].on) return id; for (let j = 1; j < S.players.length; j++) { const q = S.players[(i + j) % S.players.length]; if (q.on) return q.id; } return id; };
-  const docsOf = (S, me) => { const g = game(S.game), out = []; for (let r = S.room; r >= 0; r--) { g.rooms[r].start.forEach((d, i) => { const k = `${r}s${i}`; if (owner(S, k) === me) out.push({ k, r, d }); }); g.rooms[r].props.forEach((p, i) => { const k = `${r}h${i}`; if (S.own[k] && owner(S, k) === me) out.push({ k, r, d: p[5].d }); }); } return out; };
+  const deal = S => { const n = S.players.length, o = {}; if (n) Object.keys(ROLES).forEach((r, i) => { o[r] = S.players[(i + S.rot) % n].id; }); return o; };
+  const a = (S, r, id) => owner(S, r, S.roles) === id; // a(S, 'uv', id) : ce joueur tient-il ce rôle ?
+  const mesRoles = (S, id) => Object.keys(ROLES).filter(r => a(S, r, id));
+  const pages = S => game(S.game).rooms[S.room].livre;
+  const owner = (S, k, src = S.own) => { const id = src[k], i = S.players.findIndex(p => p.id === id); if (i < 0) return S.players[0] && S.players[0].id; if (S.players[i].on) return id; for (let j = 1; j < S.players.length; j++) { const q = S.players[(i + j) % S.players.length]; if (q.on) return q.id; } return id; };
+  const docsOf = (S, me) => { const g = game(S.game), out = []; for (let r = S.room; r >= 0; r--) { g.rooms[r].start.forEach((d, i) => { const k = `${r}s${i}`; if (owner(S, k) === me) out.push({ k, r, d }); }); g.rooms[r].props.forEach((p, i) => { const k = `${r}h${i}`; if (S.own[k] && owner(S, k) === me) out.push({ k, r, d: p[5].d }); const l = `${r}l${i}`; if (S.own[l] && owner(S, l) === me) out.push({ k: l, r, d: p[5].lo }); }); } return out; };
+  const rolesDe = (S, me) => `<div class="lock">${S.players.map(p => `<b>${esc(p.nom)}</b> : ${mesRoles(S, p.id).map(r => ROLES[r][0]).join(', ')}`).join('<br>')}</div>`;
   const bilan = S => `${mmss(S.used)} de jeu, ${S.ht} aide${S.ht > 1 ? 's' : ''}, ${S.err} erreur${S.err > 1 ? 's' : ''}.${S.rec ? ' Nouveau record !' : ''}`;
 
   // ---------- manette (téléphone, ou panneau du mode un écran) ----------
@@ -129,7 +146,8 @@
       if (this.mn !== null && S.msg.n !== this.mn && S.phase === 'play' && S.msg.t && !this.solo) { if (S.msg.by === this.me || S.msg.k === 'bad') { this.toast(S.msg.t, S.msg.k); if (navigator.vibrate) navigator.vibrate(S.msg.k === 'bad' ? [80, 60, 80] : S.msg.k === 'doc' ? 60 : 20); } }
       if (S.msg.n !== this.mn && S.msg.k === 'bad') this.v = '';
       this.mn = S.msg.n;
-      const sig = [S.phase, S.game, S.pace, S.room, S.paused, S.hints, S.err, JSON.stringify(S.own), S.players.map(p => p.nom + p.on).join()].join('|');
+      if (S.rad && !this.rad && S.phase === 'play' && a(S, 'radio', this.me)) this.toast('Ton talkie grésille : message dans l’onglet Rôle.', 'doc'); this.rad = S.rad;
+      const sig = [S.phase, S.game, S.pace, S.room, S.paused, S.hints, S.err, S.uv, S.rad, S.test, S.gel > 0, S.gu, S.vus.length, S.rot, JSON.stringify(S.roles), JSON.stringify(S.own), S.players.map(p => p.nom + p.on).join()].join('|');
       if (sig !== this.sig) { this.sig = sig; this.render(); }
       const t = $('.t', this.el); if (t) { t.textContent = mmss(S.left); t.classList.toggle('low', S.left < 60); }
     }
@@ -138,8 +156,8 @@
     render() {
       const S = this.S, g = game(S.game), r = g.rooms[S.room], mid = h => `<main><div class="mid">${h}</div></main>`; let h = '';
       const keepScroll = $('main', this.el) ? $('main', this.el).scrollTop : 0;
-      if (S.phase === 'lobby') h = `<header><b>Sous clé</b><span>${S.players.map(p => esc(p.nom)).join(', ')}</span></header><main><h2 style="font-size:25px">On joue à quoi ?</h2><div class="list">${GAMES.map(x => `<button data-pick="${x.id}" class="${x.id === g.id ? 'on' : ''}"><span>${x.n}</span><span>${dur(x, S.pace)} min</span></button>`).join('')}</div><p>${g.pitch}</p><div class="seg">${Object.entries(PACE).map(([k, v]) => `<button data-pace="${k}" class="${k === S.pace ? 'on' : ''}">${v[0]}<small>${dur(g, k)} min</small></button>`).join('')}</div><button class="big" data-a="start">Lancer la partie</button></main>`;
-      else if (S.phase === 'intro') h = mid(`<h2>${r.n}</h2><p>${this.solo ? `<b>${g.guide} :</b> ${r.intro}` : 'Écoutez le message sur l’écran.'}</p><button class="big" data-a="go">Entrer dans la salle</button>`);
+      if (S.phase === 'lobby') h = `<header><b>Sous clé</b><span>${S.players.map(p => esc(p.nom)).join(', ')}</span></header><main><h2 style="font-size:25px">On joue à quoi ?</h2><div class="list">${GAMES.map(x => `<button data-pick="${x.id}" class="${x.id === g.id ? 'on' : ''}"><span>${x.n}</span><span>${dur(x, S.pace)} min</span></button>`).join('')}</div><p>${g.pitch}</p><div class="seg">${Object.entries(PACE).map(([k, v]) => `<button data-pace="${k}" class="${k === S.pace ? 'on' : ''}">${v[0]}<small>${dur(g, k)} min</small></button>`).join('')}</div>${rolesDe({ ...S, roles: deal(S) }, this.me)}<button data-a="rot">Mélanger les rôles</button><button class="big" data-a="start">Lancer la partie</button></main>`;
+      else if (S.phase === 'intro') h = mid(`<h2>${r.n}</h2><p>${this.solo ? `<b>${g.guide} :</b> ${r.intro}` : 'Écoutez le message sur l’écran.'}</p>${this.solo ? '' : `<p>Ton rôle : <b>${mesRoles(S, this.me).map(r => ROLES[r][0]).join(', ')}</b></p>`}<button class="big" data-a="go">Entrer dans la salle</button>`);
       else if (S.phase === 'bridge') h = mid(`<h2>Salle réussie !</h2><p>${r.win}</p><p>Il reste ${mmss(S.left)}.</p><button class="big" data-a="next">Salle suivante</button>`);
       else if (S.phase === 'win') h = mid(`<h2>Vous avez réussi !</h2><p>${r.win} ${g.fin}</p><p>${bilan(S)}</p><button class="big" data-a="quit">Choisir un autre jeu</button>`);
       else if (S.phase === 'lose') h = mid(`<h2>Temps écoulé</h2><p>Vous étiez dans « ${r.n} », salle ${S.room + 1} sur ${g.rooms.length}.</p><button class="big" data-a="more">Continuer 10 minutes</button><button data-a="quit">Arrêter là</button>`);
@@ -147,16 +165,28 @@
       else {
         const docs = docsOf(S, this.me), neuf = docs.filter(d => !this.seen.has(d.k)).length;
         if (this.tab === 'doc') this.fresh = docs.filter(d => !this.seen.has(d.k)).map(d => d.k), docs.forEach(d => this.seen.add(d.k));
-        const tabs = [['lum', this.solo ? 'Fouille' : 'Lampe'], ['doc', 'Carnet'], ['ser', 'Serrure'], ['aid', 'Aide']];
-        h = `<header><span class="t"></span><span>${r.n}</span><button data-a="pause" style="min-height:44px;padding:4px 14px">Pause</button></header><main>${this[this.tab](S, g, r, docs)}</main><nav>${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === this.tab ? 'on' : ''}">${n}${k === 'doc' && neuf && this.tab !== 'doc' ? `<i>${neuf}</i>` : ''}</button>`).join('')}</nav>`;
+        const lus = a(S, 'livre', this.me) ? pages(S).filter(p => S.vus.length >= p.n).length : 0, rk = S.room + '|' + lus + '|' + (a(S, 'radio', this.me) ? S.rad : 0); if (this.tab === 'rol') this.rvu = rk; const rn = (lus || S.rad) && this.rvu !== rk;
+        const tabs = [['lum', this.solo ? 'Fouille' : 'Lampe'], ['doc', 'Carnet'], ['rol', 'Rôle'], ['ser', 'Serrure'], ['aid', 'Aide']];
+        h = `<header><span class="t"></span><span>${r.n}</span><button data-a="pause" style="min-height:44px;padding:4px 14px">Pause</button></header><main>${this[this.tab](S, g, r, docs)}</main><nav>${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === this.tab ? 'on' : ''}">${n}${k === 'doc' && neuf && this.tab !== 'doc' ? `<i>${neuf}</i>` : ''}${k === 'rol' && rn ? '<i>!</i>' : ''}</button>`).join('')}</nav>`;
       }
       this.el.innerHTML = h; const t = $('.t', this.el); if (t) t.textContent = mmss(S.left); if ($('main', this.el)) $('main', this.el).scrollTop = this.rt === this.tab ? keepScroll : 0; this.rt = this.tab; if ($('.new', this.el)) $('.new', this.el).scrollIntoView({ block: 'nearest' });
     }
-    lum() { const n = this.near, b = `<button class="big" id="insp" data-a="insp" ${n ? '' : 'disabled'}>${n ? 'Fouiller : ' + n : 'Rien sous la lampe'}</button>`; return this.solo ? `<p>Glisse le doigt ou la souris sur la salle pour l’éclairer. Appuie sur un objet pour le fouiller.</p>${b}` : `<div class="track"><p><b>Glisse ici</b>pour bouger ta lampe sur l’écran.<br>Touche pour fouiller.</p></div>${b}`; }
+    lum(S) { const n = this.near, b = `<button class="big" id="insp" data-a="insp" ${n ? '' : 'disabled'}>${n ? 'Fouiller : ' + n : 'Rien sous la lampe'}</button>${a(S, 'uv', this.me) ? `<button class="uvb ${S.uv ? 'on' : ''}" data-a="uv" aria-pressed="${S.uv}">${S.uv ? 'Lampe UV allumée' : 'Allumer la lampe UV'}</button>` : ''}`; return this.solo ? `<p>Glisse le doigt ou la souris sur la salle pour l’éclairer. Appuie sur un objet pour le fouiller.</p>${b}` : `<div class="track"><p><b>Glisse ici</b>pour bouger ta lampe sur l’écran.<br>Touche pour fouiller.</p></div>${b}`; }
+    rol(S, g, r) {
+      return mesRoles(S, this.me).map(k => {
+        let h = '';
+        if (k === 'uv') h = `<button class="uvb ${S.uv ? 'on' : ''}" data-a="uv" aria-pressed="${S.uv}">${S.uv ? 'Lampe UV allumée' : 'Allumer la lampe UV'}</button>`;
+        if (k === 'livre') h = pages(S).map((p, i) => S.vus.length >= p.n ? `<article class="doc"><h3>${p.d.t}</h3>${p.d.h}</article>` : `<div class="lock">Page ${i + 1} fermée : encore ${p.n - S.vus.length} objet${p.n - S.vus.length > 1 ? 's' : ''} à fouiller.</div>`).join('');
+        if (k === 'radio') h = S.rad ? `<article class="doc"><h3>Message de ${g.guide}</h3><p>${r.hints[S.rad - 1]}</p></article>` : '<div class="lock">Silence radio pour l’instant.</div>';
+        if (k === 'crochet') h = `<div class="lock">${S.test || 'Prépare une réponse dans l’onglet Serrure, puis appuie sur « Tester ».'}</div>`;
+        if (k === 'montre') h = `<button data-a="gel" ${S.gu ? 'disabled' : ''}>${S.gel > 0 ? 'Chrono gelé' : S.gu ? 'Déjà utilisée dans cette salle' : 'Geler le chrono une minute'}</button>`;
+        return `<section class="role"><h3>${ROLES[k][0]}</h3><p>${ROLES[k][1]}</p>${h}</section>`;
+      }).join('') || '<p>Tu as rejoint en cours de route : tu recevras un rôle à la prochaine salle.</p>';
+    }
     doc(S, g, r, docs) { const f = this.fresh || []; return docs.length ? docs.map(x => `<article class="doc ${x.r < S.room ? 'old' : ''} ${f.includes(x.k) ? 'new' : ''}">${x.r < S.room ? `<small>${g.rooms[x.r].n}</small>` : ''}<h3>${x.d.t}</h3>${x.d.h}</article>`).join('') + (S.players.length > 1 ? '<p>Les autres n’ont pas ces documents : lis-les à voix haute.</p>' : '') : '<p>Ton carnet est vide. Fouille la salle, et demande aux autres ce qu’ils ont.</p>'; }
     aid(S, g, r) { return r.hints.slice(0, S.hints).map((h, i) => `<div class="hint"><b>Aide ${i + 1}</b><br>${h}</div>`).join('') + (S.hints < 3 ? `<p>${S.hints === 2 ? 'La dernière aide donne la solution.' : 'Chaque aide est plus précise que la précédente.'} Elle coûte une minute.</p><button class="big" data-a="hint">Demander une aide</button>` : ''); }
     ser(S, g, r) {
-      const l = r.lock, v = this.v, bas = `<button class="big" data-ok ${this.ready(l) ? '' : 'disabled'}>Valider</button>`, eff = '<button data-del>Effacer</button>';
+      const l = r.lock, v = this.v, bas = `<button class="big" data-ok ${this.ready(l) ? '' : 'disabled'}>Valider</button>${a(S, 'crochet', this.me) ? S.test ? `<div class="lock">Crochetage : ${S.test}</div>` : `<button data-test ${this.ready(l) ? '' : 'disabled'}>Tester sans risque (une fois par salle)</button>` : ''}`, eff = '<button data-del>Effacer</button>';
       const cases = f => `<div class="vis">${Array.from({ length: l.len }, (_, i) => v[i] ? f(v[i]) : '<span class="vide"></span>').join('')}</div>`;
       const top = `<p class="lab">${l.label}</p>`;
       if (l.type === 'code') return top + cases(c => `<span>${c}</span>`) + `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}${eff}<button data-k="0">0</button></div>` + bas;
@@ -177,7 +207,7 @@
       else if ('del' in D) this.v = this.v.slice(0, -1);
       else if (D.d) { const [i, s] = D.d.split(',').map(Number); this.di[i] = (this.di[i] + s + 10) % 10; }
       else if (D.t) { const i = +D.t; if (l.type === 'choice') this.set = new Set([i]); else this.set.has(i) ? this.set.delete(i) : this.set.add(i); }
-      else if ('ok' in D) return this.send({ t: 'try', v: l.type === 'dials' ? this.di.join('') : l.type === 'toggles' || l.type === 'choice' ? [...this.set].sort((a, b) => a - b).join(',') : this.v });
+      else if ('ok' in D || 'test' in D) return this.send({ t: 'ok' in D ? 'try' : 'test', v: l.type === 'dials' ? this.di.join('') : l.type === 'toggles' || l.type === 'choice' ? [...this.set].sort((a, b) => a - b).join(',') : this.v });
       else return;
       this.render();
     }
@@ -197,7 +227,7 @@
     const over = (h, p, b) => `<div class="over"><h2>${h}</h2>${p}${btn && b ? `<button class="go" data-h="${b[0]}">${b[1]}</button>` : ''}</div>`;
     const sig = [S.phase, S.paused, S.room, S.game, S.msg.n].join(); if (st.us !== sig) {
       st.us = sig; clearTimeout(st.to); const m = S.msg; let h = '';
-      if (S.phase === 'intro') h = over(r.n, `<p><b>${g.guide}</b><br>${r.intro}</p>`, ['go', 'Entrer dans la salle']);
+      if (S.phase === 'intro') h = over(r.n, `<p><b>${g.guide}</b><br>${r.intro}</p>${S.players.length > 1 ? `<p class="qui">${S.players.map(p => [p, mesRoles(S, p.id)]).filter(x => x[1].length).map(([p, l]) => `<span style="--p:${p.c}"><b>${esc(p.nom)}</b> ${l.map(r => ROLES[r][0]).join(', ')}</span>`).join('')}</p>` : ''}`, ['go', 'Entrer dans la salle']);
       else if (S.phase === 'bridge') h = over('Salle réussie !', `<p>${r.win}</p>`, ['next', 'Salle suivante']);
       else if (S.phase === 'win') h = over('Vous avez réussi !', `<p>${r.win} ${g.fin}</p><p>${bilan(S)}</p>`, ['quit', 'Choisir un autre jeu']);
       else if (S.phase === 'lose') h = over('Temps écoulé', '<p>Vous pouvez continuer dix minutes de plus, ou arrêter là.</p>', ['more', 'Continuer 10 minutes']);
@@ -208,7 +238,7 @@
     const t = $('.t', st.ui); if (t) { t.textContent = mmss(S.left); t.classList.toggle('low', S.left < 60); }
     lights(st, E);
   }
-  function lights(st, E, near = {}) { const S = E.S, on = S.phase === 'lobby' ? [] : S.players.filter(p => p.on); st.keep(on.map(p => p.id)); on.forEach(p => { const c = E.cur[p.id] || (E.cur[p.id] = { x: 800, y: 450 }), n = E.near(p.id); near[p.id] = n ? n.n : null; st.light(p.id, c.x, c.y, { col: p.c, nom: S.players.length > 1 ? p.nom : '', near: n }); }); return near; }
+  function lights(st, E, near = {}) { const S = E.S, on = S.phase === 'lobby' ? [] : S.players.filter(p => p.on); st.keep(on.map(p => p.id)); on.forEach(p => { const c = E.cur[p.id] || (E.cur[p.id] = { x: 800, y: 450 }), n = E.near(p.id); near[p.id] = n ? n.n : null; st.light(p.id, c.x, c.y, { col: p.c, nom: S.players.length > 1 ? p.nom : '', near: n, uv: S.uv && a(S, 'uv', p.id) }); }); return near; }
 
   // ---------- mode un seul écran ----------
   function solo(gid, pace, saved) {
@@ -279,8 +309,8 @@
         pad.update(m.S);
       }, ok => { if (ok) hello(); else perdu('Connexion perdue, on réessaie…'); });
     } catch (e) { $('#st').textContent = 'Connexion impossible. Vérifie internet et réessaie.'; return; }
-    const t0 = Date.now();
-    const iv = setInterval(() => { net.send({ t: 'ping', by: id }); if (!pad && Date.now() - t0 > 9000 && $('#st')) { $('#st').textContent = net.up ? 'Aucune télé trouvée avec ce code. Vérifie-le.' : 'Relais injoignable. Vérifie ta connexion.'; if (!last) { clearInterval(iv); net.close(); fini = true; } } else if (pad && Date.now() - last > 9000) perdu('La télé ne répond plus…'); }, 4000);
+    const t0 = Date.now(); const lent = setTimeout(() => { if (!pad && !fini && $('#st')) $('#st').textContent = 'Ça prend un peu de temps, on continue d’essayer…'; }, 7000);
+    const iv = setInterval(() => { net.send({ t: 'ping', by: id }); if (!pad && Date.now() - t0 > 24000 && $('#st')) { $('#st').textContent = net.up ? 'Aucune télé trouvée avec ce code. Vérifie-le.' : 'Relais injoignable. Vérifie ta connexion.'; if (!last) { clearInterval(iv); net.close(); fini = true; } } else if (pad && Date.now() - last > 9000) perdu('La télé ne répond plus…'); }, 4000);
   }
 
   // ---------- accueil ----------
@@ -290,7 +320,7 @@
     <section class="hero"><div class="tv"><div id="demo"></div><div class="tel"><div><b>Ton carnet</b>Il manque une page. Demande aux autres !</div></div></div>
     <div><h1>Cinq escape games pour votre canapé</h1><p>La salle est sur la télé, plongée dans le noir. Vos téléphones sont les lampes, et chacun a ses propres indices.</p><div class="row"><button class="go" id="voir">Choisir un jeu</button>${ok ? '<button id="rep">Reprendre la partie</button>' : ''}</div></div></section>
     <section class="games" id="jeux"><div class="wrap"><h2>De 15 minutes à une heure</h2><div class="cards">${GAMES.map(g => `<button class="card" data-g="${g.id}" style="--g:${g.c}"><span>${SCENES.svg(g.rooms[g.rooms.length - 1])}<span class="min">${g.min} min</span></span><span><strong>${g.n}</strong><small>${g.type} · ${g.rooms.length} salles · ${g.niv} · ${g.age}</small><span>${g.pitch}</span></span></button>`).join('')}</div></div></section>
-    <section class="how"><div class="wrap"><h2>Comment jouer</h2><ol><li><b>Ouvrez le site sur la télé</b>Avec son navigateur, un ordinateur branché en HDMI ou la recopie d’écran.</li><li><b>Scannez le code</b>Jusqu’à six téléphones, sans application ni compte. À distance aussi, en appel vidéo.</li><li><b>Fouillez et parlez-vous</b>Les documents trouvés restent dans le téléphone de celui qui les trouve. Personne n’a toute la réponse.</li></ol></div></section>
+    <section class="how"><div class="wrap"><h2>Comment jouer</h2><ol><li><b>Ouvrez le site sur la télé</b>Avec son navigateur, un ordinateur branché en HDMI ou la recopie d’écran.</li><li><b>Scannez le code</b>Jusqu’à six téléphones, sans application ni compte. À distance aussi, en appel vidéo.</li><li><b>Jouez votre rôle</b>Lampe UV, livre à indices, loupe, talkie, crochetage, montre : chacun voit ou fait ce que les autres ne peuvent pas.</li></ol></div></section>
     <footer><div class="wrap">Pas de télé sous la main ? Chaque jeu se joue aussi sur un seul téléphone, tablette ou ordinateur.</div></footer>`;
     $('#voir').onclick = () => $('#jeux').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); $('#rej').onclick = () => join(); if (ok) $('#rep').onclick = () => (sv.S.code ? tele : solo)(0, 0, sv.S);
     app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => choix(b.dataset.g, 'normal'));
