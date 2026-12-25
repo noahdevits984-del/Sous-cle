@@ -88,6 +88,8 @@ footer{background:var(--deep);padding:22px 0;font-size:15px;color:var(--soft)}
 .enc{position:absolute;transform:translate(-50%,-50%) rotate(-1.5deg);color:#e9d6ff;font-weight:700;white-space:pre;opacity:0;pointer-events:none;text-shadow:0 0 .35em #a45bff,0 0 .1em #a45bff;transition:opacity .2s}
 .over .qui{display:flex;flex-wrap:wrap;justify-content:center;gap:1cqw;font-size:1.9cqw}.qui span{background:var(--p);color:#1d0a10;border-radius:.9cqw;padding:.5cqw 1.2cqw}
 
+.cad .anse{transition:transform .5s;transform-origin:17px -14px}.cad.ouvert .anse{transform:rotate(38deg)}.cad.ouvert{opacity:.75}
+
 /* télé */
 .host{position:fixed;inset:0;background:#0c0408;display:grid;place-items:center}
 .host .stage{width:min(100vw,177.78vh)}
@@ -141,6 +143,15 @@ footer{background:var(--deep);padding:22px 0;font-size:15px;color:var(--soft)}
 .vis span.txt{flex:0 1 auto;padding:0 10px;font-size:16px;height:44px}
 .vis span.vide{background:var(--up)}
 .vis svg{width:40px}
+.locks{display:flex;gap:8px;flex-wrap:wrap}.locks button{padding:6px 13px;font-size:15px;min-height:44px}.locks .on{background:var(--g);color:#1d0a10}.locks i{display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:7px;vertical-align:-1px;box-shadow:0 0 0 1px #0006}
+.cadenas{display:grid;justify-items:center}.cadenas .anse{width:116px;height:58px;border:15px solid #cdd3d9;border-bottom:0;border-radius:58px 58px 0 0}
+.corps{width:100%;max-width:380px;background:var(--k);border-radius:20px;padding:14px;color:#1d0a10;box-shadow:inset 0 -9px 0 #0003}
+.ins{text-align:center;font-weight:700;font-size:17px;line-height:1.3;text-wrap:balance}
+.roues{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,72px);justify-content:center;gap:8px;margin:12px 0 6px}
+.roues div{display:grid;background:#1d1216;border-radius:12px;overflow:hidden}.roues button{background:transparent;border-radius:0;padding:0;min-height:46px;color:#fff}
+.roues output{display:grid;place-items:center;height:62px;font:700 38px Outfit,sans-serif;color:#1d0a10;background:linear-gradient(#b9bfc5,#fff 35%,#fff 65%,#b9bfc5)}
+.tel9,.ixoa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}.tel9 span{border:2px solid #b99a80;border-radius:8px;padding:4px;font-size:15px}.tel9 b{display:block;font-size:22px}
+.ixoa{grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;font-size:19px}.ixoa span{border-right:2px solid #b99a80;padding:10px 0}.ixoa span:last-child{border:0}
 .tog button.on{background:var(--g);color:#1d0a10}
 .dial{display:grid;grid-template-columns:1fr 60px 56px 60px;gap:8px;align-items:center;font-weight:700}
 .dial output{font-size:30px;text-align:center}

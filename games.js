@@ -11,7 +11,7 @@
   window.GAMES = [
     {
       id: 'mirador', n: 'Le collier du Mirador', type: 'Casse', min: 15, niv: 'Facile', age: 'dès 10 ans', c: '#ff5f7a', guide: 'Zoé',
-      pitch: 'Le patron du casino a volé le collier de ta grand-mère. Vous avez un quart d’heure pour le reprendre.',
+      pitch: 'Le patron du casino a volé le collier de ta grand-mère. Vous avez vingt minutes pour le reprendre.',
       fin: 'Le collier est dans ta poche, et Vauquelin serre encore des mains au bar. Zoé vous attend moteur allumé.',
       rooms: [
         {
@@ -70,7 +70,7 @@
     },
     {
       id: 'noel', n: 'Panique au pôle Nord', type: 'Famille', min: 20, niv: 'Très facile', age: 'dès 7 ans', c: '#6fd3f2', guide: 'Pépin le lutin',
-      pitch: 'Les lutins ont tout mélangé la veille de Noël. Il reste vingt minutes pour faire décoller le traîneau.',
+      pitch: 'Les lutins ont tout mélangé la veille de Noël. Il reste vingt-cinq minutes pour faire décoller le traîneau.',
       fin: 'Le traîneau s’envole au-dessus des sapins. Le Père Noël vous fait un grand signe, et Pépin dort déjà.',
       rooms: [
         {
@@ -126,7 +126,7 @@
     },
     {
       id: 'abysse', n: 'Abysse 7', type: 'Survie', min: 30, niv: 'Moyen', age: 'dès 12 ans', c: '#ffb347', guide: 'Commandante Kerdal',
-      pitch: 'Votre sous-marin est posé au fond, moteurs coupés. Trente minutes d’air, quatre salles à remettre en route.',
+      pitch: 'Votre sous-marin est posé au fond, moteurs coupés. Quarante minutes d’air, quatre salles à remettre en route.',
       fin: 'La coque craque, puis la lumière du jour. Vous crevez la surface avec encore de l’air dans les bouteilles.',
       rooms: [
         {
@@ -287,7 +287,7 @@
     },
     {
       id: 'ixoa', n: 'Le cœur d’Ixoa', type: 'Aventure', min: 60, niv: 'Corsé', age: 'dès 14 ans', c: '#7ee0a2', guide: 'Professeure Reyes',
-      pitch: 'Un temple s’est ouvert dans la jungle et se referme dans une heure. Six épreuves vous séparent de l’idole.',
+      pitch: 'Un temple s’est ouvert dans la jungle et se referme dans une heure et quart. Six épreuves vous séparent de l’idole.',
       fin: 'L’idole quitte son socle sans que rien ne s’écroule. Vous sortez au moment exact où la porte se referme.',
       rooms: [
         {
